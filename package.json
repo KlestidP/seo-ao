@@ -1,0 +1,32 @@
+{
+  "name": "seo-ao",
+  "private": true,
+  "packageManager": "npm@10.9.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "turbo build",
+    "dev": "turbo dev",
+    "dev:api": "npm run dev --workspace=@seo-ao/api",
+    "dev:web": "npm run dev --workspace=@seo-ao/web",
+    "dev:worker": "npm run dev --workspace=@seo-ao/worker",
+    "db:push": "npm run db:push --workspace=@seo-ao/db",
+    "db:generate": "npm run db:generate --workspace=@seo-ao/db",
+    "db:migrate": "npm run db:migrate --workspace=@seo-ao/db",
+    "db:studio": "npm run db:studio --workspace=@seo-ao/db",
+    "db:seed": "tsx scripts/seed-dev-user.ts",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "clean": "turbo clean"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "turbo": "^2.3.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

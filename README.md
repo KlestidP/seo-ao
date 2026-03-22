@@ -1,0 +1,98 @@
+# SEO AO
+
+AI-powered SEO platform for site analysis, keyword clustering, content brief generation, and technical auditing.
+
+## Prerequisites
+
+- **Node.js** >= 20
+- **PostgreSQL** >= 14
+- **Redis** >= 6 (for background job processing)
+- **npm** >= 10
+
+## Quick Start
+
+```bash
+# 1. Clone and install
+git clone <repo-url> && cd seo-ao
+npm install
+
+# 2. Configure environment
+cp .env.example .env
+# Edit .env with your PostgreSQL and Redis connection details
+
+# 3. Create the database
+createdb seo_ao  # or via psql: CREATE DATABASE seo_ao;
+
+# 4. Push schema to database
+npm run db:push
+
+# 5. Seed development user
+npm run db:seed
+
+# 6. Start all services (3 terminals)
+npm run dev:api      # API server on :3001
+npm run dev:worker   # Background job processor
+npm run dev:web      # Frontend on :3000
+
+# 7. Open http://localhost:3000
+```
+
+## Environment Variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `DATABASE_URL` | Yes | — | PostgreSQL connection string |
+| `REDIS_URL` | No | `redis://localhost:6379` | Redis connection for BullMQ |
+| `PORT` | No | `3001` | API server port |
+| `NEXT_PUBLIC_API_URL` | No | `http://localhost:3001` | API URL for frontend |
+| `OPENAI_API_KEY` | No | — | OpenAI key for AI features (dev fallback works without it) |
+
+## Project Structure
+
+```
+apps/
+  api/          Fastify API server
+  web/          Next.js frontend
+  worker/       BullMQ background job processor
+packages/
+  types/        Shared TypeScript interfaces and DTOs
+  db/           Drizzle ORM schema and database client
+  prompts/      AI prompt templates
+scripts/
+  seed-dev-user.ts   Dev user seed script
+```
+
+## Available Scripts
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev:api` | Start API in dev mode |
+| `npm run dev:web` | Start frontend in dev mode |
+| `npm run dev:worker` | Start worker in dev mode |
+| `npm run build` | Build all packages |
+| `npm run db:push` | Push schema to database (dev) |
+| `npm run db:generate` | Generate migration files |
+| `npm run db:migrate` | Run migrations |
+| `npm run db:studio` | Open Drizzle Studio |
+| `npm run db:seed` | Seed development user |
+
+## MVP Demo Flow
+
+1. Open `http://localhost:3000`
+2. **Create a project** — enter name, domain, country
+3. **Import a sitemap** — paste a sitemap.xml URL
+4. **View discovered pages** — pages appear after worker processes the sitemap
+5. **Import keywords** — enter target keywords (one per line)
+6. **Generate clusters** — AI groups keywords into topic clusters
+7. **Generate briefs** — create content briefs from clusters
+8. **Run audit** — check project for SEO issues
+9. **Generate recommendations** — get prioritized action items
+
+## Tech Stack
+
+- **Frontend**: Next.js 15, React 19, Tailwind CSS, TypeScript
+- **API**: Fastify 5, Zod validation, TypeScript
+- **Database**: PostgreSQL, Drizzle ORM
+- **Worker**: BullMQ, Redis
+- **AI**: OpenAI gpt-4o-mini (optional, dev fallback available)
+- **Monorepo**: Turborepo, npm workspaces
