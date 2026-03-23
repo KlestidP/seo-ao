@@ -88,11 +88,55 @@ scripts/
 8. **Run audit** — check project for SEO issues
 9. **Generate recommendations** — get prioritized action items
 
+## Deployment
+
+### Frontend (Vercel)
+```bash
+# Framework: Next.js
+# Root directory: apps/web
+# Build command: cd ../.. && npx turbo build --filter=@seo-ao/web
+# Output directory: apps/web/.next
+# Environment variables: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL
+```
+
+### API (Railway / Render)
+```bash
+# Build: npm run build
+# Start: node apps/api/dist/server.js
+# Environment variables: DATABASE_URL, REDIS_URL, PORT, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY
+```
+
+### Worker (Railway / Render)
+```bash
+# Build: npm run build
+# Start: node apps/worker/dist/main.js
+# Environment variables: DATABASE_URL, REDIS_URL, OPENAI_API_KEY
+```
+
+### Required Services
+- **Supabase** — PostgreSQL database + Auth
+- **Upstash** — Redis for BullMQ job queues
+- **OpenAI** — AI-powered clustering and brief generation (optional)
+
+## CI/CD
+
+GitHub Actions runs on every push to main:
+- Builds all 6 workspaces
+- Runs API tests (14)
+- Runs Worker tests (37)
+
+Configure `DATABASE_URL` and `REDIS_URL` as GitHub Secrets.
+
+## Auth
+
+Uses Supabase Auth. In dev mode (no `SUPABASE_SERVICE_ROLE_KEY`), all requests use a hardcoded dev user. In production, requests require a Bearer token from Supabase Auth.
+
 ## Tech Stack
 
 - **Frontend**: Next.js 15, React 19, Tailwind CSS, TypeScript
-- **API**: Fastify 5, Zod validation, TypeScript
-- **Database**: PostgreSQL, Drizzle ORM
-- **Worker**: BullMQ, Redis
+- **API**: Fastify 5, Zod validation, Supabase Auth, TypeScript
+- **Database**: PostgreSQL (Supabase), Drizzle ORM
+- **Worker**: BullMQ, Redis (Upstash)
 - **AI**: OpenAI gpt-4o-mini (optional, dev fallback available)
 - **Monorepo**: Turborepo, npm workspaces
+- **CI**: GitHub Actions

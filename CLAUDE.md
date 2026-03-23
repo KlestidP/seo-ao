@@ -131,7 +131,7 @@ Schema files: `packages/db/src/schema/`
 | `/api/projects/:projectId/recommendations` | Recommendations + status |
 | `/api/projects/:projectId/metrics` | Health score + SEO/GEO metrics |
 
-## Worker Queues (4 processors)
+## Worker Queues (5 processors)
 
 | Queue | Processor | Concurrency |
 |-------|-----------|-------------|
@@ -139,5 +139,6 @@ Schema files: `packages/db/src/schema/`
 | `keyword-clustering` | `processors/cluster.ts` | 2 |
 | `brief-generation` | `processors/brief.ts` | 2 |
 | `audit-run` | `processors/audit.ts` | 1 |
+| `page-crawl` | `processors/crawl.ts` | 2 |
 
 Queue constants must match between `apps/api/src/lib/queue.ts` and `apps/worker/src/lib/redis.ts`.

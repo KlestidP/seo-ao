@@ -17,4 +17,5 @@ export const QUEUE_NAMES = {
   KEYWORD_CLUSTERING: 'keyword-clustering',
   BRIEF_GENERATION: 'brief-generation',
   AUDIT_RUN: 'audit-run',
+  PAGE_CRAWL: 'page-crawl',
 } as const;

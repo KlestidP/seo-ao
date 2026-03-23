@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { KeywordCluster, ContentBrief } from '@seo-ao/types';
 import { api, ApiError } from '@/lib/api';
+import { useJobPoll } from '@/lib/use-job-poll';
 import { StatusBadge, FeedbackMessage, type FeedbackMsg } from './shared';
 
 export interface ClusterWithKeywords extends KeywordCluster {
@@ -23,14 +24,18 @@ export function ClustersSection({ projectId, clusters, briefs, hasKeywords, onRe
   const [clusterMsg, setClusterMsg] = useState<FeedbackMsg>(null);
   const [generatingBriefFor, setGeneratingBriefFor] = useState<string | null>(null);
   const [briefMsg, setBriefMsg] = useState<FeedbackMsg>(null);
+  const [pollActive, setPollActive] = useState(false);
+
+  useJobPoll(pollActive, () => { onRefresh(); setPollActive(false); }, 4000);
 
   async function handleGenerate() {
     setClustering(true);
     setClusterMsg(null);
     try {
       await api.post(`/api/projects/${projectId}/clusters/generate`, {});
-      setClusterMsg({ type: 'success', text: 'Clustering started. Refresh in a few seconds to see results.' });
-      setTimeout(onRefresh, 4000);
+      setClusterMsg({ type: 'success', text: 'Clustering started...' });
+      setPollActive(true);
+      onRefresh();
     } catch (err) {
       setClusterMsg({ type: 'error', text: err instanceof ApiError ? err.message : 'Failed to start clustering' });
     } finally {
@@ -43,8 +48,9 @@ export function ClustersSection({ projectId, clusters, briefs, hasKeywords, onRe
     setBriefMsg(null);
     try {
       await api.post(`/api/projects/${projectId}/briefs/generate`, { clusterId });
-      setBriefMsg({ type: 'success', text: 'Brief generation started. Refreshing shortly...' });
-      setTimeout(onRefresh, 5000);
+      setBriefMsg({ type: 'success', text: 'Brief generation started...' });
+      setPollActive(true);
+      onRefresh();
     } catch (err) {
       setBriefMsg({ type: 'error', text: err instanceof ApiError ? err.message : 'Failed to start brief generation' });
     } finally {

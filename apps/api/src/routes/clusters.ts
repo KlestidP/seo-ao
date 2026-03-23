@@ -3,7 +3,7 @@ import { createClusterService } from '../services/cluster.service';
 import { projectIdParamSchema } from '../validation/clusters';
 import { notFound, badRequest } from '../lib/errors';
 import { getDb } from '../lib/db';
-import { DEV_USER_ID } from '../lib/dev-user';
+import { getAuthUser } from '../lib/auth';
 
 export async function clusterRoutes(app: FastifyInstance) {
   const service = createClusterService(getDb());
@@ -15,7 +15,7 @@ export async function clusterRoutes(app: FastifyInstance) {
       return badRequest(reply, 'Invalid project ID');
     }
 
-    const result = await service.triggerClustering(params.data.projectId, DEV_USER_ID);
+    const result = await service.triggerClustering(params.data.projectId, (await getAuthUser(request)).id);
 
     if ('error' in result) {
       if (result.error === 'project_not_found') {

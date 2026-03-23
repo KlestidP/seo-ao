@@ -3,7 +3,7 @@ import { createSitemapService } from '../services/sitemap.service';
 import { importSitemapSchema, projectIdParamSchema } from '../validation/sitemaps';
 import { notFound, badRequest } from '../lib/errors';
 import { getDb } from '../lib/db';
-import { DEV_USER_ID } from '../lib/dev-user';
+import { getAuthUser } from '../lib/auth';
 
 export async function sitemapRoutes(app: FastifyInstance) {
   const service = createSitemapService(getDb());
@@ -20,7 +20,8 @@ export async function sitemapRoutes(app: FastifyInstance) {
       return badRequest(reply, body.error.issues.map((i) => i.message).join('; '));
     }
 
-    const result = await service.startImport(params.data.projectId, DEV_USER_ID, body.data);
+    const user = await getAuthUser(request);
+    const result = await service.startImport(params.data.projectId, user.id, body.data);
 
     if ('error' in result) {
       return notFound(reply, 'Project not found');

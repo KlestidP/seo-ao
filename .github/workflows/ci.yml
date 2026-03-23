@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx turbo build
+
+  test-worker-unit:
+    name: Worker Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx turbo build --filter=@seo-ao/types --filter=@seo-ao/db --filter=@seo-ao/prompts
+      - name: Run worker unit tests (html-parser, sitemap-parser)
+        run: npx vitest run --config apps/worker/vitest.config.ts src/__tests__/html-parser.test.ts src/__tests__/sitemap-parser.test.ts
+        working-directory: apps/worker
+
+  test-integration:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    if: ${{ secrets.DATABASE_URL != '' }}
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      REDIS_URL: ${{ secrets.REDIS_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx turbo build
+      - name: API integration tests
+        run: npm run test --workspace=@seo-ao/api
+      - name: Worker integration tests
+        run: npm run test --workspace=@seo-ao/worker

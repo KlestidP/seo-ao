@@ -62,18 +62,21 @@ export function createRecommendationService(db: Database) {
 
       // Audit issue details available for future rule expansion
 
-      // Page-level counts
-      const [missingTitleCount] = await db.select({ count: count() }).from(pages)
-        .where(and(eq(pages.projectId, projectId), isNull(pages.title)));
-      const [missingMetaCount] = await db.select({ count: count() }).from(pages)
-        .where(and(eq(pages.projectId, projectId), isNull(pages.metaDescription)));
+      // Page-level counts — separate uncrawled vs crawled-but-missing
+      const [crawledCount] = await db.select({ count: count() }).from(pages)
+        .where(and(eq(pages.projectId, projectId), eq(pages.status, 'crawled')));
+      const [crawledMissingTitle] = await db.select({ count: count() }).from(pages)
+        .where(and(eq(pages.projectId, projectId), eq(pages.status, 'crawled'), isNull(pages.title)));
+      const [crawledMissingMeta] = await db.select({ count: count() }).from(pages)
+        .where(and(eq(pages.projectId, projectId), eq(pages.status, 'crawled'), isNull(pages.metaDescription)));
       const [discoveredOnlyCount] = await db.select({ count: count() }).from(pages)
         .where(and(eq(pages.projectId, projectId), eq(pages.status, 'discovered')));
       const [unclusteredKwCount] = await db.select({ count: count() }).from(keywords)
         .where(and(eq(keywords.projectId, projectId), isNull(keywords.clusterId)));
 
-      const missingTitles = missingTitleCount?.count ?? 0;
-      const missingMetas = missingMetaCount?.count ?? 0;
+      const totalCrawled = crawledCount?.count ?? 0;
+      const missingTitles = crawledMissingTitle?.count ?? 0;
+      const missingMetas = crawledMissingMeta?.count ?? 0;
       const discoveredOnly = discoveredOnlyCount?.count ?? 0;
       const unclusteredKw = unclusteredKwCount?.count ?? 0;
       const failedImports = smImports.filter((si) => si.status === 'failed').length;
@@ -181,28 +184,28 @@ export function createRecommendationService(db: Database) {
         });
       }
 
-      // Metadata fixes
-      if (missingTitles > 0) {
-        const pct = totalPages > 0 ? Math.round((missingTitles / totalPages) * 100) : 0;
+      // Metadata fixes — only for pages that have been crawled
+      if (missingTitles > 0 && totalCrawled > 0) {
+        const pct = totalCrawled > 0 ? Math.round((missingTitles / totalCrawled) * 100) : 0;
         candidates.push({
           type: 'metadata_fix',
           title: `Add title tags to ${missingTitles} page(s)`,
-          description: `${missingTitles} of ${totalPages} pages (${pct}%) are missing a title tag.`,
+          description: `${missingTitles} of ${totalCrawled} crawled pages (${pct}%) are missing a title tag on your site.`,
           rationale: 'Title tags are a top-3 on-page ranking factor and directly affect click-through rate.',
-          recommendedAction: 'Add unique, keyword-rich title tags (50-60 characters) to pages missing them.',
-          impact: missingTitles > totalPages * 0.3 ? 'high' : 'medium',
+          recommendedAction: 'Add unique, keyword-rich title tags (50-60 characters) to these pages on your website.',
+          impact: missingTitles > totalCrawled * 0.3 ? 'high' : 'medium',
           effort: missingTitles > 20 ? 'high' : 'medium',
         });
       }
 
-      if (missingMetas > 0) {
-        const pct = totalPages > 0 ? Math.round((missingMetas / totalPages) * 100) : 0;
+      if (missingMetas > 0 && totalCrawled > 0) {
+        const pct = totalCrawled > 0 ? Math.round((missingMetas / totalCrawled) * 100) : 0;
         candidates.push({
           type: 'metadata_fix',
           title: `Add meta descriptions to ${missingMetas} page(s)`,
-          description: `${missingMetas} of ${totalPages} pages (${pct}%) are missing a meta description.`,
+          description: `${missingMetas} of ${totalCrawled} crawled pages (${pct}%) are missing a meta description on your site.`,
           rationale: 'Meta descriptions improve CTR from search results, even though they are not a direct ranking factor.',
-          recommendedAction: 'Add compelling meta descriptions (120-160 characters) to all pages.',
+          recommendedAction: 'Add compelling meta descriptions (120-160 characters) to these pages.',
           impact: 'medium',
           effort: missingMetas > 20 ? 'medium' : 'low',
         });
@@ -211,12 +214,12 @@ export function createRecommendationService(db: Database) {
       if (discoveredOnly > 0 && totalPages > 0) {
         candidates.push({
           type: 'coverage_gap',
-          title: `${discoveredOnly} page(s) not yet enriched`,
-          description: 'These pages were discovered via sitemap but lack title and metadata.',
-          rationale: 'Pages without metadata cannot be fully audited for on-page SEO.',
-          recommendedAction: 'Page crawling will enrich these pages with metadata in a future update.',
-          impact: 'medium',
-          effort: 'medium',
+          title: `Crawl ${discoveredOnly} uncrawled page(s)`,
+          description: `${discoveredOnly} of ${totalPages} pages have not been crawled yet. Crawling fetches title tags and meta descriptions.`,
+          rationale: 'Without crawl data, metadata coverage, audit quality, and GEO readiness scores cannot be calculated accurately.',
+          recommendedAction: 'Click "Crawl Pages" in the Pages section to fetch metadata for all discovered pages.',
+          impact: 'high',
+          effort: 'low',
         });
       }
 

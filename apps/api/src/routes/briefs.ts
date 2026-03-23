@@ -3,7 +3,7 @@ import { createBriefService } from '../services/brief.service';
 import { generateBriefSchema, projectIdParamSchema } from '../validation/briefs';
 import { notFound, badRequest } from '../lib/errors';
 import { getDb } from '../lib/db';
-import { DEV_USER_ID } from '../lib/dev-user';
+import { getAuthUser } from '../lib/auth';
 
 export async function briefRoutes(app: FastifyInstance) {
   const service = createBriefService(getDb());
@@ -16,7 +16,7 @@ export async function briefRoutes(app: FastifyInstance) {
     const body = generateBriefSchema.safeParse(request.body);
     if (!body.success) return badRequest(reply, body.error.issues.map((i) => i.message).join('; '));
 
-    const result = await service.triggerGeneration(params.data.projectId, DEV_USER_ID, body.data);
+    const result = await service.triggerGeneration(params.data.projectId, (await getAuthUser(request)).id, body.data);
 
     if ('error' in result) {
       if (result.error === 'project_not_found') return notFound(reply, 'Project not found');

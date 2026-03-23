@@ -128,14 +128,14 @@ export function createMetricsService(db: Database) {
         ? clamp(100 - (criticalIssues * 25) - (warningIssues * 10) - ((totalIssues - criticalIssues - warningIssues) * 2))
         : 0;
 
-      // GEO readiness: composite of content structure readiness
-      // Grounded in: topic coverage, FAQ availability, internal link support, brief completeness, metadata
-      const hasFaqs = totalBriefs > 0 ? 20 : 0;          // FAQ coverage from briefs
-      const hasTopicBreadth = totalClusters >= 3 ? 20 : totalClusters > 0 ? 10 : 0;
-      const hasInternalLinkBase = totalPages >= 5 ? 15 : totalPages > 0 ? 5 : 0;
-      const briefReadiness = Math.round(briefCoverage * 0.25);
-      const metaReadiness = Math.round(metadataCoverage * 0.2);
-      const geoReadiness = clamp(hasFaqs + hasTopicBreadth + hasInternalLinkBase + briefReadiness + metaReadiness);
+      // GEO readiness: composite of content structure readiness for generative engine visibility
+      // Each component is 0-20, total 0-100
+      const geoFaqScore = totalBriefs >= totalClusters && totalClusters > 0 ? 20 : totalBriefs > 0 ? Math.round((totalBriefs / Math.max(totalClusters, 1)) * 20) : 0;
+      const geoTopicScore = totalClusters >= 5 ? 20 : totalClusters >= 3 ? 15 : totalClusters > 0 ? Math.round((totalClusters / 5) * 20) : 0;
+      const geoLinkScore = totalPages >= 20 ? 20 : totalPages >= 5 ? 15 : totalPages > 0 ? Math.round((totalPages / 20) * 20) : 0;
+      const geoBriefScore = Math.round(briefCoverage * 0.2);
+      const geoMetaScore = Math.round(metadataCoverage * 0.2);
+      const geoReadiness = clamp(geoFaqScore + geoTopicScore + geoLinkScore + geoBriefScore + geoMetaScore);
 
       // Health score: weighted composite
       const healthScore = clamp(Math.round(
@@ -173,7 +173,7 @@ export function createMetricsService(db: Database) {
           clusterCoverage: '% of keywords assigned to clusters',
           briefCoverage: '% of clusters with generated briefs',
           auditHealth: '100 - (critical*25 + warning*10 + info*2). 0 if no audit run.',
-          geoReadiness: 'FAQ coverage (20) + topic breadth (20) + internal link base (15) + brief readiness (25) + metadata (20)',
+          geoReadiness: 'FAQ/brief coverage (0-20) + topic breadth (0-20) + internal link base (0-20) + brief completeness (0-20) + metadata (0-20)',
         },
       };
     },

@@ -4,7 +4,7 @@ import { importKeywordsSchema, keywordListQuerySchema } from '../validation/keyw
 import { projectIdParamSchema } from '../validation/sitemaps';
 import { notFound, badRequest } from '../lib/errors';
 import { getDb } from '../lib/db';
-import { DEV_USER_ID } from '../lib/dev-user';
+import { getAuthUser } from '../lib/auth';
 
 export async function keywordRoutes(app: FastifyInstance) {
   const service = createKeywordService(getDb());
@@ -21,7 +21,7 @@ export async function keywordRoutes(app: FastifyInstance) {
       return badRequest(reply, body.error.issues.map((i) => i.message).join('; '));
     }
 
-    const result = await service.importKeywords(params.data.projectId, DEV_USER_ID, body.data);
+    const result = await service.importKeywords(params.data.projectId, (await getAuthUser(request)).id, body.data);
 
     if ('error' in result) {
       return notFound(reply, 'Project not found');

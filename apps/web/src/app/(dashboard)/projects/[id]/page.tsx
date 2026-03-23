@@ -140,7 +140,7 @@ export default function ProjectDetailPage() {
       <MetricsSection metrics={metrics} />
       <RecommendationsSection projectId={id} recommendations={recs} onRefresh={loadData} />
       <SitemapSection projectId={id} sitemapImports={sitemapImports} onRefresh={loadData} />
-      <PagesSection pages={pages} meta={pageMeta} onPageChange={loadPage} onRefresh={loadData} />
+      <PagesSection projectId={id} pages={pages} meta={pageMeta} onPageChange={loadPage} onRefresh={loadData} />
       <KeywordsSection projectId={id} keywords={kwList} meta={kwMeta} onPageChange={loadKwPage} onRefresh={loadData} />
       <ClustersSection projectId={id} clusters={clusters} briefs={briefs} hasKeywords={kwMeta.total > 0} onRefresh={loadData} />
       <BriefsSection briefs={briefs} message={null} onRefresh={loadData} />

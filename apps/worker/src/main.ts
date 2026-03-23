@@ -8,6 +8,7 @@ import { processSitemapImport, type SitemapJobData } from './processors/sitemap'
 import { processKeywordClustering, type ClusterJobData } from './processors/cluster';
 import { processBriefGeneration, type BriefJobData } from './processors/brief';
 import { processAudit, type AuditJobData } from './processors/audit';
+import { processPageCrawl, type CrawlJobData } from './processors/crawl';
 
 console.log('Worker service starting...');
 
@@ -49,7 +50,16 @@ const auditWorker = new Worker<AuditJobData>(
   { connection, concurrency: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 100 } },
 );
 
-for (const worker of [sitemapWorker, clusterWorker, briefWorker, auditWorker]) {
+const crawlWorker = new Worker<CrawlJobData>(
+  QUEUE_NAMES.PAGE_CRAWL,
+  async (job) => {
+    console.log(`Processing job ${job.id}: page crawl for project ${job.data.projectId}`);
+    await processPageCrawl(job.data);
+  },
+  { connection, concurrency: 2, removeOnComplete: { count: 100 }, removeOnFail: { count: 200 } },
+);
+
+for (const worker of [sitemapWorker, clusterWorker, briefWorker, auditWorker, crawlWorker]) {
   worker.on('completed', (job) => console.log(`Job ${job.id} completed`));
   worker.on('failed', (job, err) => console.error(`Job ${job?.id} failed: ${err.message}`));
   worker.on('error', (err) => console.error('Worker error:', err.message));
@@ -60,7 +70,7 @@ console.log(`Redis: ${connection.host}:${connection.port}`);
 
 async function shutdown() {
   console.log('Shutting down workers...');
-  await Promise.all([sitemapWorker.close(), clusterWorker.close(), briefWorker.close(), auditWorker.close()]);
+  await Promise.all([sitemapWorker.close(), clusterWorker.close(), briefWorker.close(), auditWorker.close(), crawlWorker.close()]);
   process.exit(0);
 }
 

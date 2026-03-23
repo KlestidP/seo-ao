@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { SitemapImport } from '@seo-ao/types';
 import { api, ApiError } from '@/lib/api';
+import { useJobPoll } from '@/lib/use-job-poll';
 import { StatusBadge, FeedbackMessage, type FeedbackMsg } from './shared';
 
 export interface SitemapSectionProps {
@@ -16,6 +17,10 @@ export function SitemapSection({ projectId, sitemapImports, onRefresh }: Sitemap
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<FeedbackMsg>(null);
 
+  const hasRunning = sitemapImports.some((si) => si.status === 'pending' || si.status === 'running');
+
+  useJobPoll(hasRunning, onRefresh);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!sourceUrl.trim()) return;
@@ -23,9 +28,9 @@ export function SitemapSection({ projectId, sitemapImports, onRefresh }: Sitemap
     setMessage(null);
     try {
       await api.post(`/api/projects/${projectId}/sitemaps`, { sourceUrl: sourceUrl.trim() });
-      setMessage({ type: 'success', text: 'Sitemap import queued. Refresh in a few seconds to see results.' });
+      setMessage({ type: 'success', text: 'Sitemap import started...' });
       setSourceUrl('');
-      setTimeout(onRefresh, 2000);
+      onRefresh();
     } catch (err) {
       setMessage({ type: 'error', text: err instanceof ApiError ? err.message : 'Failed to start import' });
     } finally {

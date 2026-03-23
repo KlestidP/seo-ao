@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { sitemapImports, jobRuns, pages } from '@seo-ao/db';
 import { getDb } from '../lib/db';
-import { parseSitemapXml, extractPath, isSitemapIndex } from '../lib/sitemap-parser';
+import { resolveSitemap, extractPath } from '../lib/sitemap-parser';
 
 export interface SitemapJobData {
   jobRunId: string;
@@ -15,7 +15,6 @@ export async function processSitemapImport(data: SitemapJobData): Promise<void> 
   const { jobRunId, sitemapImportId, projectId, sourceUrl } = data;
   const now = new Date();
 
-  // Mark as running
   await Promise.all([
     db.update(sitemapImports)
       .set({ status: 'running', startedAt: now })
@@ -26,27 +25,10 @@ export async function processSitemapImport(data: SitemapJobData): Promise<void> 
   ]);
 
   try {
-    // Fetch sitemap XML
-    console.log(`Fetching sitemap: ${sourceUrl}`);
-    const response = await fetch(sourceUrl, {
-      headers: { 'User-Agent': 'SEO-AO-Bot/1.0' },
-      signal: AbortSignal.timeout(30_000),
-    });
+    // Resolve sitemap — handles both urlset and sitemapindex
+    const { entries, sitemapsProcessed } = await resolveSitemap(sourceUrl);
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    const xml = await response.text();
-
-    // Check for sitemap index (not supported yet)
-    if (isSitemapIndex(xml)) {
-      throw new Error('Sitemap index files are not supported yet. Please provide a direct sitemap URL.');
-    }
-
-    // Parse URLs
-    const entries = parseSitemapXml(xml);
-    console.log(`Parsed ${entries.length} URLs from sitemap`);
+    console.log(`Resolved ${entries.length} URLs from ${sitemapsProcessed} sitemap(s)`);
 
     if (entries.length === 0) {
       throw new Error('No URLs found in sitemap. Verify the URL returns valid sitemap XML.');
@@ -75,7 +57,6 @@ export async function processSitemapImport(data: SitemapJobData): Promise<void> 
 
     console.log(`Inserted ${inserted} new pages (${entries.length - inserted} duplicates skipped)`);
 
-    // Mark as completed
     const finishedAt = new Date();
     await Promise.all([
       db.update(sitemapImports).set({
@@ -85,7 +66,12 @@ export async function processSitemapImport(data: SitemapJobData): Promise<void> 
       }).where(eq(sitemapImports.id, sitemapImportId)),
       db.update(jobRuns).set({
         status: 'completed',
-        result: sql`${JSON.stringify({ totalUrls: entries.length, newPages: inserted, duplicatesSkipped: entries.length - inserted })}::jsonb`,
+        result: sql`${JSON.stringify({
+          totalUrls: entries.length,
+          newPages: inserted,
+          duplicatesSkipped: entries.length - inserted,
+          sitemapsProcessed,
+        })}::jsonb`,
         finishedAt,
       }).where(eq(jobRuns.id, jobRunId)),
     ]);
@@ -98,15 +84,8 @@ export async function processSitemapImport(data: SitemapJobData): Promise<void> 
 
     const finishedAt = new Date();
     await Promise.all([
-      db.update(sitemapImports).set({
-        status: 'failed',
-        finishedAt,
-      }).where(eq(sitemapImports.id, sitemapImportId)),
-      db.update(jobRuns).set({
-        status: 'failed',
-        error: errorMessage,
-        finishedAt,
-      }).where(eq(jobRuns.id, jobRunId)),
+      db.update(sitemapImports).set({ status: 'failed', finishedAt }).where(eq(sitemapImports.id, sitemapImportId)),
+      db.update(jobRuns).set({ status: 'failed', error: errorMessage, finishedAt }).where(eq(jobRuns.id, jobRunId)),
     ]);
 
     throw err;

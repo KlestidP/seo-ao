@@ -3,7 +3,7 @@ import { createRecommendationService } from '../services/recommendation.service'
 import { projectIdParamSchema, updateStatusSchema, recIdParamSchema } from '../validation/recommendations';
 import { notFound, badRequest } from '../lib/errors';
 import { getDb } from '../lib/db';
-import { DEV_USER_ID } from '../lib/dev-user';
+import { getAuthUser } from '../lib/auth';
 
 export async function recommendationRoutes(app: FastifyInstance) {
   const service = createRecommendationService(getDb());
@@ -13,7 +13,7 @@ export async function recommendationRoutes(app: FastifyInstance) {
     const params = projectIdParamSchema.safeParse(request.params);
     if (!params.success) return badRequest(reply, 'Invalid project ID');
 
-    const result = await service.generate(params.data.projectId, DEV_USER_ID);
+    const result = await service.generate(params.data.projectId, (await getAuthUser(request)).id);
     if ('error' in result) return notFound(reply, 'Project not found');
 
     return reply.send({ data: result });

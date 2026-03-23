@@ -2,6 +2,42 @@ export interface AiProvider {
   complete(prompt: string): Promise<string>;
 }
 
+// ─── Gemini Provider ─────────────────────────────────
+
+function createGeminiProvider(apiKey: string): AiProvider {
+  return {
+    async complete(prompt: string): Promise<string> {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json',
+            },
+          }),
+          signal: AbortSignal.timeout(60_000),
+        },
+      );
+
+      if (!res.ok) {
+        const body = await res.text();
+        throw new Error(`Gemini API error ${res.status}: ${body}`);
+      }
+
+      const data = await res.json() as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+      return text;
+    },
+  };
+}
+
 // ─── OpenAI Provider ─────────────────────────────────
 
 function createOpenAiProvider(apiKey: string): AiProvider {
@@ -34,16 +70,12 @@ function createOpenAiProvider(apiKey: string): AiProvider {
 }
 
 // ─── Dev Fallback Provider ───────────────────────────
-// Groups keywords by shared leading word(s). No external API needed.
 
 function createDevFallbackProvider(): AiProvider {
   return {
     async complete(prompt: string): Promise<string> {
       console.log('[DEV FALLBACK] No AI provider configured. Generating deterministic response.');
 
-      // Detect prompt type and generate appropriate fallback
-
-      // Clustering prompt: has numbered keywords
       const kwLines = prompt.match(/^\d+\.\s+(.+)$/gm);
       if (kwLines) {
         const allKeywords = kwLines.map((line) => line.replace(/^\d+\.\s+/, '').trim());
@@ -62,7 +94,6 @@ function createDevFallbackProvider(): AiProvider {
         return JSON.stringify({ clusters });
       }
 
-      // Brief prompt: has "Primary keyword:" line
       const pkMatch = prompt.match(/Primary keyword:\s*(.+)/i);
       const clusterMatch = prompt.match(/Cluster:\s*(.+)/i);
       const kwBullets = prompt.match(/^- (.+)$/gm)?.map((l) => l.replace(/^- /, '').trim()) ?? [];
@@ -99,12 +130,17 @@ let _provider: AiProvider | null = null;
 
 export function getAiProvider(): AiProvider {
   if (!_provider) {
+    const geminiKey = process.env['GEMINI_API_KEY'];
     const openaiKey = process.env['OPENAI_API_KEY'];
-    if (openaiKey) {
+
+    if (geminiKey) {
+      console.log('Using Gemini provider (gemini-2.0-flash)');
+      _provider = createGeminiProvider(geminiKey);
+    } else if (openaiKey) {
       console.log('Using OpenAI provider (gpt-4o-mini)');
       _provider = createOpenAiProvider(openaiKey);
     } else {
-      console.log('No OPENAI_API_KEY set — using dev fallback clustering');
+      console.log('No AI key set — using dev fallback');
       _provider = createDevFallbackProvider();
     }
   }

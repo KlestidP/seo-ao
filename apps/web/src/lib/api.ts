@@ -1,3 +1,5 @@
+import { getSupabaseBrowser } from './supabase-browser';
+
 const API_BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 export class ApiError extends Error {
@@ -10,9 +12,21 @@ export class ApiError extends Error {
   }
 }
 
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const supabase = getSupabaseBrowser();
+  if (!supabase) return {};
+
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.access_token) {
+    return { 'Authorization': `Bearer ${data.session.access_token}` };
+  }
+  return {};
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const authHeaders = await getAuthHeaders();
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    headers: { 'Content-Type': 'application/json', ...authHeaders, ...options?.headers },
     ...options,
   });
 
@@ -34,7 +48,8 @@ export const api = {
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
 
   del: async (path: string) => {
-    const res = await fetch(`${API_BASE}${path}`, { method: 'DELETE' });
+    const authHeaders = await getAuthHeaders();
+    const res = await fetch(`${API_BASE}${path}`, { method: 'DELETE', headers: authHeaders });
     if (!res.ok && res.status !== 204) {
       const body = await res.json().catch(() => ({ message: res.statusText }));
       throw new ApiError(res.status, body.message ?? 'Delete failed');
